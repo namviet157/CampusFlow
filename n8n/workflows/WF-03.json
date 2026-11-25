@@ -1,0 +1,123 @@
+{
+  "name": "WF-03 AI Task Dispatcher",
+  "active": false,
+  "nodes": [
+    {
+      "id": "workflow-input",
+      "name": "Workflow input",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "protected-webhook",
+      "name": "Protected webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        260
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "campusflow-dispatch-v1",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "webhookId": "campusflow-dispatch-v1",
+      "disabled": true
+    },
+    {
+      "id": "webhook-body",
+      "name": "Webhook body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        260
+      ],
+      "parameters": {
+        "jsCode": "return [{json:$json.body}];"
+      }
+    },
+    {
+      "id": "enqueue-only",
+      "name": "Enqueue only",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        0
+      ],
+      "parameters": {
+        "url": "http://api:8000/internal/v1/ingestions",
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    }
+  ],
+  "connections": {
+    "Workflow input": {
+      "main": [
+        [
+          {
+            "node": "Enqueue only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Protected webhook": {
+      "main": [
+        [
+          {
+            "node": "Webhook body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook body": {
+      "main": [
+        [
+          {
+            "node": "Enqueue only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "UTC"
+  },
+  "pinData": {},
+  "tags": []
+}

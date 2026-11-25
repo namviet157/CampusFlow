@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "workflow_id": "WF-01",
+  "external_id": "fixture-mail-001",
+  "n8n_execution_id": "fixture-script",
+  "source": "gmail",
+  "fixture": true,
+  "subject": "Biology assignment: field journal",
+  "sender": "lecturer@example.invalid",
+  "text": "Submit your field journal by 2026-11-20. Review the assignment rubric before submission."
+}

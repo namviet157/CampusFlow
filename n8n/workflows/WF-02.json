@@ -1,0 +1,168 @@
+{
+  "name": "WF-02 University Announcement Monitor",
+  "active": false,
+  "nodes": [
+    {
+      "id": "manual-fixture",
+      "name": "Manual fixture",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "fixture-envelope",
+      "name": "Fixture envelope",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const payload = {\"schema_version\": 1, \"workflow_id\": \"WF-02\", \"external_id\": \"fixture-announcement-001\", \"n8n_execution_id\": \"fixture-script\", \"source\": \"announcement\", \"fixture\": true, \"subject\": \"Library study hours extended\", \"sender\": \"university@example.invalid\", \"text\": \"Library study rooms are open until 22:00 from 2026-11-15.\"}; payload.n8n_execution_id = String($execution.id); return [{json:payload}];"
+      }
+    },
+    {
+      "id": "campus-schedule",
+      "name": "Campus schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "university-rss",
+      "name": "University RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "url": "https://university.example.invalid/announcements.xml",
+        "options": {}
+      }
+    },
+    {
+      "id": "announcement-envelope",
+      "name": "Announcement envelope",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map(i => { const a=i.json;\n  if (!a.guid && !a.link) throw new Error('Stable announcement GUID/link required');\n  return {json:{schema_version:1, workflow_id:'WF-02', source:'announcement', fixture:false,\n    external_id:String(a.guid || a.link).slice(0,255), n8n_execution_id:String($execution.id),\n    subject:String(a.title || 'Campus announcement').slice(0,300), sender:'University announcement feed',\n    text:String(a.contentSnippet || a.content || a.title).slice(0,20000)}};\n});"
+      }
+    },
+    {
+      "id": "dispatch",
+      "name": "Dispatch",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        800,
+        100
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "SELECT_IMPORTED_WF03_ID",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    }
+  ],
+  "connections": {
+    "Manual fixture": {
+      "main": [
+        [
+          {
+            "node": "Fixture envelope",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fixture envelope": {
+      "main": [
+        [
+          {
+            "node": "Dispatch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Campus schedule": {
+      "main": [
+        [
+          {
+            "node": "University RSS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "University RSS": {
+      "main": [
+        [
+          {
+            "node": "Announcement envelope",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Announcement envelope": {
+      "main": [
+        [
+          {
+            "node": "Dispatch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "UTC"
+  },
+  "pinData": {},
+  "tags": []
+}

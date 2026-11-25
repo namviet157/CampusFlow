@@ -1,0 +1,263 @@
+{
+  "name": "WF-01 Student Gmail Monitor",
+  "active": false,
+  "nodes": [
+    {
+      "id": "manual-fixture",
+      "name": "Manual fixture",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "fixture-envelope",
+      "name": "Fixture envelope",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const payload = {\"schema_version\": 1, \"workflow_id\": \"WF-01\", \"external_id\": \"fixture-mail-001\", \"n8n_execution_id\": \"fixture-script\", \"source\": \"gmail\", \"fixture\": true, \"subject\": \"Biology assignment: field journal\", \"sender\": \"lecturer@example.invalid\", \"text\": \"Submit your field journal by 2026-11-20. Review the assignment rubric before submission.\"}; payload.n8n_execution_id = String($execution.id); return [{json:payload}];"
+      }
+    },
+    {
+      "id": "gmail-poll",
+      "name": "Gmail poll",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "list-gmail-messages",
+      "name": "List Gmail messages",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "newer_than:2d"
+            },
+            {
+              "name": "maxResults",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "pageToken",
+                    "value": "={{ $response.body.nextPageToken }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body.nextPageToken }}",
+              "limitPagesFetched": true,
+              "maxRequests": 20,
+              "requestInterval": 250
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "message-ids",
+      "name": "Message IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().flatMap(i => (i.json.messages || []).map(m => ({json:m})));"
+      }
+    },
+    {
+      "id": "read-gmail-message",
+      "name": "Read Gmail message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "url": "={{ 'https://gmail.googleapis.com/gmail/v1/users/me/messages/' + $json.id + '?format=full' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "gmail-envelope",
+      "name": "Gmail envelope",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        300
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map(i => {\n  const m = i.json, headers = m.payload?.headers || [];\n  const header = name => headers.find(h => h.name.toLowerCase() === name)?.value || '';\n  const plain = p => p?.mimeType === 'text/plain' && p.body?.data\n    ? Buffer.from(p.body.data, 'base64url').toString('utf8')\n    : (p?.parts || []).map(plain).filter(Boolean).join('\\n');\n  return {json: {schema_version:1, workflow_id:'WF-01', source:'gmail', fixture:false,\n    external_id:m.id, n8n_execution_id:String($execution.id),\n    subject:(header('subject') || '(no subject)').slice(0,300),\n    sender:header('from').slice(0,320), text:(plain(m.payload) || m.snippet || '(empty message)').slice(0,20000)}};\n});"
+      }
+    },
+    {
+      "id": "dispatch",
+      "name": "Dispatch",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        100
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "SELECT_IMPORTED_WF03_ID",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    }
+  ],
+  "connections": {
+    "Manual fixture": {
+      "main": [
+        [
+          {
+            "node": "Fixture envelope",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fixture envelope": {
+      "main": [
+        [
+          {
+            "node": "Dispatch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail poll": {
+      "main": [
+        [
+          {
+            "node": "List Gmail messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Gmail messages": {
+      "main": [
+        [
+          {
+            "node": "Message IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message IDs": {
+      "main": [
+        [
+          {
+            "node": "Read Gmail message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Gmail message": {
+      "main": [
+        [
+          {
+            "node": "Gmail envelope",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail envelope": {
+      "main": [
+        [
+          {
+            "node": "Dispatch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "UTC"
+  },
+  "pinData": {},
+  "tags": []
+}

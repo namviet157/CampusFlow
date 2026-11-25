@@ -1,0 +1,2 @@
+# Optional native Python browser smoke (not installed in the API image).
+playwright==1.64.1

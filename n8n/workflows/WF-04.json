@@ -1,0 +1,151 @@
+{
+  "name": "WF-04 Daily Briefing",
+  "active": false,
+  "nodes": [
+    {
+      "id": "manual-briefing",
+      "name": "Manual briefing",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "morning-schedule",
+      "name": "Morning schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * *"
+            }
+          ]
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "read-briefing-context",
+      "name": "Read briefing context",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "url": "http://api:8000/internal/v1/briefing-context",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "briefing-envelope",
+      "name": "Briefing envelope",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const day=$json.day; return [{json:{schema_version:1, workflow_id:'WF-04',\n  external_id:$json.external_id, n8n_execution_id:String($execution.id), source:'briefing', fixture:$json.fixture,\n  subject:'Daily briefing '+day, sender:'CampusFlow', text:$json.text.slice(0,20000)}}];"
+      }
+    },
+    {
+      "id": "dispatch",
+      "name": "Dispatch",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        760,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "SELECT_IMPORTED_WF03_ID",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    }
+  ],
+  "connections": {
+    "Manual briefing": {
+      "main": [
+        [
+          {
+            "node": "Read briefing context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Morning schedule": {
+      "main": [
+        [
+          {
+            "node": "Read briefing context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read briefing context": {
+      "main": [
+        [
+          {
+            "node": "Briefing envelope",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Briefing envelope": {
+      "main": [
+        [
+          {
+            "node": "Dispatch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "UTC"
+  },
+  "pinData": {},
+  "tags": []
+}
