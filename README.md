@@ -13,11 +13,13 @@ docker compose up --build -d
 docker compose logs migrate api worker
 ```
 
-1. Open **http://localhost:8080**. Use `STUDENT_PASSWORD` from your local `.env` file.
-2. Click **Load sample email**. A durable job runs the fixture LangGraph, then the task becomes **Needs your review**.
-3. Switch to **Virtual office**. It reflects the same task, not simulated progress.
-4. **Keep item** records your approval. It does not send mail or submit work.
+1. Open **http://localhost:8080**. Sign in with `STUDENT_PASSWORD` from your local `.env` file. The session is an HttpOnly cookie; no token is stored in the browser.
+2. Open **AI Workspace** and send a request (for example “Kiểm tra email học vụ hôm nay”). The request is queued durably, a separate worker runs the fixture LangGraph, and the task moves through `queued → running → awaiting_approval`. The status pill in the header follows the live SSE stream.
+3. Approve or reject the result in the workspace. Approval records the decision; it does not send mail or submit work.
+4. **Overview** and **Virtual office** read the same persisted task list, so all three pages show the same state.
 5. Open **http://localhost:5678** locally and create n8n's owner account immediately. Complete [n8n setup](docs/SETUP.md) to run the same fixture through n8n.
+
+The container serves the app and proxies `/api` to the private `api` service on the same origin, so the session cookie is first-party and no container hostname is hardcoded in browser code. `VITE_API_MODE=live` is baked into the image at build time (see `frontend/Dockerfile`); the default outside Docker stays `demo` and never contacts a server.
 
 Secrets are generated locally, not printed or committed. `scripts/configure.py` refuses to overwrite an existing `.env`. Database initialization occurs only on a fresh volume; changing a password in `.env` alone does not rotate existing DB roles. Back up the n8n encryption key with its database. Do **not** delete volumes to troubleshoot without a backup.
 
@@ -34,6 +36,7 @@ This fallback tests **SQLite**, not PostgreSQL locking or n8n execution.
 ```powershell
 uv venv .venv --python 3.12
 uv pip install --python .venv/Scripts/python.exe -r backend/requirements.lock
+uv pip install --python .venv/Scripts/python.exe -r backend/requirements-browser.lock
 cd frontend
 npm ci
 npx playwright install chromium
@@ -43,21 +46,15 @@ cd ..
 .venv/Scripts/python.exe scripts/test_e2e.py
 ```
 
-`test_e2e.py` starts isolated loopback API/Vite servers and a real background worker, uses a temporary migrated database and generated test secrets, runs Chromium, and stops its processes. Ports 8000/5173 must be free. It never reads Gmail or calls an LLM.
+`test_e2e.py` starts isolated loopback API/Vite servers and a real background worker, uses a temporary migrated database and generated test secrets, forces `VITE_API_MODE=live`, and runs `scripts/browser_e2e.py` in Chromium before stopping its processes. The browser test covers sign-in, no token in Web Storage, session restore, creating a task, waiting for review, approval, shared state on Overview and Virtual Office, all ten routes at desktop width, the mobile dashboard, and sign-out. Backend tests separately cover rejection, cancellation and retry; the browser test does not exercise those controls or assert every intermediate SSE state. Ports 8000/5173 must be free. It never reads Gmail or calls an LLM.
 
-Optional native Python Playwright smoke:
-
-```powershell
-uv pip install --python .venv/Scripts/python.exe -r backend/requirements-browser.lock
-.venv/Scripts/python.exe scripts/test_e2e.py --python-smoke
-```
-
-For PostgreSQL tests, after starting Docker:
+The container stack is verified separately:
 
 ```powershell
 docker compose --profile tests run --rm tests
 ```
 
+This runs the same suite against the Dockerized PostgreSQL, including the two PostgreSQL-only locking and migration tests. n8n fixture acceptance is described in [docs/SETUP.md](docs/SETUP.md); Gmail, RSS and live AI remain disabled until their gates are met.
 Or set `TEST_POSTGRES_URL` to a **disposable** PostgreSQL database and run pytest. PostgreSQL tests create a random schema, migrate it, test concurrent ingestion/claims and migration reversal, then drop only that schema. Do not point tests at a production database.
 
 ## Documents

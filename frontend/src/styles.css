@@ -652,6 +652,9 @@
 .amber-dot {
   background: var(--warning);
 }
+.green-dot {
+  background: var(--success);
+}
 .office-preview {
   background: var(--office-surface);
   position: relative;

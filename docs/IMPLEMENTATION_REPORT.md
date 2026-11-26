@@ -1,5 +1,9 @@
 # Phase 1 implementation report
 
+This is the historical Phase 1 report. See
+[Phase 2 verification](PHASE2_VERIFICATION.md) for the current frontend
+integration, rerun results and remaining gates.
+
 ## Outcome
 
 Implemented a new local-only vertical slice from an empty workspace: fixture Gmail envelope → authenticated ingestion → durable queue → separate LangGraph worker → persisted analysis/events → live Dashboard/2D Office → human approval. The deterministic fixture processor is clearly identified in API/UI; it is not presented as real LLM reasoning or a tested Gmail integration.

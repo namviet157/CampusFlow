@@ -71,6 +71,7 @@ def student(campus_session: Annotated[str | None, Cookie()] = None):
 
 def task_view(db, task) -> dict:
     analysis = db.get(Analysis, task.id)
+    job = db.scalar(select(Job).where(Job.task_id == task.id))
     return {
         "id": task.id,
         "title": task.title,
@@ -80,6 +81,15 @@ def task_view(db, task) -> dict:
         "created_at": task.created_at.isoformat(),
         "updated_at": task.updated_at.isoformat(),
         "analysis": AnalysisView(**analysis.result).model_dump() if analysis else None,
+        "job": (
+            {
+                "status": job.status,
+                "attempts": job.attempts,
+                "last_error": job.last_error,
+            }
+            if job
+            else None
+        ),
     }
 
 
@@ -97,19 +107,9 @@ def task_history(db, task_id) -> list[dict]:
 
 
 def task_detail(db, task) -> dict:
-    job = db.scalar(select(Job).where(Job.task_id == task.id))
     return {
         **task_view(db, task),
         "history": task_history(db, task.id),
-        "job": (
-            {
-                "status": job.status,
-                "attempts": job.attempts,
-                "last_error": job.last_error,
-            }
-            if job
-            else None
-        ),
     }
 
 

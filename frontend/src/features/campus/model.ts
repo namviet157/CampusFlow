@@ -1,6 +1,13 @@
 export type AgentId =
   "supervisor" | "mail" | "academic" | "career" | "schedule" | "research" | "report";
-export type TaskStatus = "completed" | "waiting_approval" | "error";
+export type TaskStatus =
+  | "queued"
+  | "running"
+  | "waiting_approval"
+  | "completed"
+  | "error"
+  | "cancelled"
+  | "rejected";
 export interface Agent {
   id: AgentId;
   name: string;
@@ -17,8 +24,24 @@ export interface Task {
   status: TaskStatus;
   result: string;
   createdAt: string;
+  updatedAt: string;
   steps: string[];
-  demo: true;
+  source: string;
+  demo: boolean;
+  analysis?: {
+    summary: string;
+    category: string;
+    priority: string;
+    suggested_action: string;
+    deadline?: string | null;
+    agent: string;
+    provenance: string;
+  } | null;
+  job?: {
+    status: string;
+    attempts: number;
+    last_error?: string | null;
+  } | null;
 }
 export interface Item {
   id: number;
@@ -243,69 +266,27 @@ export function resolveAgent(title: string): AgentId {
 export function makeDemoTask(title: string, id: string, createdAt: string): Task {
   const agentId = resolveAgent(title);
   const external = /gửi|send|calendar|lịch google|delete|xóa/i.test(title);
+  const status: TaskStatus = external ? "waiting_approval" : "completed";
   return {
     id,
     title,
     agentId,
-    status: external ? "waiting_approval" : "completed",
+    status,
+    result: external
+      ? "Yêu cầu này cần quyền truy cập dịch vụ bên ngoài. Chế độ demo không gửi email, xóa dữ liệu hay tạo lịch bên ngoài."
+      : "Đã tổng hợp dữ liệu minh họa: 3 nội dung quan trọng cần xem, báo cáo Machine Learning ngày 26/11 và đăng ký học phần ngày 28/11. Nguồn: 5 bản ghi demo trong CampusFlow. Chưa truy cập Gmail hay website trực tiếp.",
     createdAt,
-    demo: true,
+    updatedAt: createdAt,
     steps: [
       "Đọc yêu cầu và chọn trợ lý",
       "Tra cứu dữ liệu minh họa trong CampusFlow",
       "Tổng hợp kết quả từ dữ liệu demo",
     ],
-    result: external
-      ? "Yêu cầu này cần quyền truy cập dịch vụ bên ngoài. Chế độ demo không gửi email, xóa dữ liệu hay tạo lịch bên ngoài."
-      : "Đã tổng hợp dữ liệu minh họa: 3 nội dung quan trọng cần xem, báo cáo Machine Learning ngày 26/11 và đăng ký học phần ngày 28/11. Nguồn: 5 bản ghi demo trong CampusFlow. Chưa truy cập Gmail hay website trực tiếp.",
+    source: "demo",
+    demo: true,
+    analysis: null,
+    job: null,
   };
-}
-export const apiContracts = {
-  agents: "/api/v1/agents",
-  tasks: "/api/v1/tasks",
-  events: "/api/v1/events/stream",
-  items: "/api/v1/items",
-  sources: "/api/v1/sources",
-  notifications: "/api/v1/notifications",
-  automations: "/api/v1/automations",
-  briefing: "/api/v1/briefings/today",
-} as const;
-export interface CampusApi {
-  getAgents(): Promise<Agent[]>;
-  getItems(): Promise<Item[]>;
-  getTasks(): Promise<Task[]>;
-  getTask(id: string): Promise<Task | undefined>;
-  createTask(title: string): Promise<Task>;
-}
-export class FastApiAdapter implements CampusApi {
-  constructor(private baseUrl: string) {}
-  private async request<T>(path: string, init?: RequestInit): Promise<T> {
-    const response = await fetch(`${this.baseUrl}${path}`, {
-      credentials: "include",
-      ...init,
-      headers: { "Content-Type": "application/json", ...init?.headers },
-    });
-    if (!response.ok) throw new Error(`API ${response.status}`);
-    return response.json() as Promise<T>;
-  }
-  getAgents() {
-    return this.request<Agent[]>(apiContracts.agents);
-  }
-  getItems() {
-    return this.request<Item[]>(apiContracts.items);
-  }
-  getTasks() {
-    return this.request<Task[]>(apiContracts.tasks);
-  }
-  getTask(id: string) {
-    return this.request<Task>(`${apiContracts.tasks}/${encodeURIComponent(id)}`);
-  }
-  createTask(title: string) {
-    return this.request<Task>(apiContracts.tasks, {
-      method: "POST",
-      body: JSON.stringify({ title }),
-    });
-  }
 }
 export function metadata(title: string) {
   const description = `${title} — CampusFlow AI Office, không gian học tập cá nhân với đội ngũ trợ lý AI.`;

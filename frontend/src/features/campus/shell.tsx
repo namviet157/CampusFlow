@@ -44,7 +44,7 @@ const navigation = [
   { to: "/settings" as const, vi: "Cài đặt", en: "Settings", icon: Settings2 },
 ];
 export function AppShell({ children }: { children: ReactNode }) {
-  const { profile, items, t, ready, runTask } = useCampus();
+  const { profile, items, t, ready, runTask, modeLabel, isLive, streamConnected } = useCampus();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const current = navigation.find((n) => n.to === path) ?? navigation[0];
   const [mini, setMini] = useState(false);
@@ -278,8 +278,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="top-divider" />
             <span className="connected-status">
               <Pill>
-                <span className="status-dot amber-dot" />
-                Demo
+                <span
+                  className={`status-dot ${isLive ? (streamConnected ? "green-dot" : "amber-dot") : "amber-dot"}`}
+                />
+                {modeLabel}
               </Pill>
             </span>
             <Button
@@ -317,7 +319,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {notifications && (
           <div className="notification-list">
             <h3>
-              {t("Thông báo", "Notifications")} <Pill>Demo</Pill>
+              {t("Thông báo", "Notifications")} <Pill>{modeLabel}</Pill>
             </h3>
             {items
               .filter((i) => i.important && !i.read)
@@ -338,19 +340,24 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Button className="floating-assistant client-ready" inert={mobile || undefined} onClick={() => setAssistant(true)}>
         <Sparkles />
         {t("Hỏi Flow AI", "Ask Flow AI")}
-        <span className="opacity-60 text-[9px]">Demo</span>
+        <span className="opacity-60 text-[9px]">{modeLabel}</span>
       </Button>
       <Dialog open={assistant} onOpenChange={setAssistant}>
         <DialogContent>
           <DialogTitle className="flex items-center gap-3">
             <AgentAvatar id="supervisor" />
-            Flow AI <Pill>Demo</Pill>
+            Flow AI <Pill>{modeLabel}</Pill>
           </DialogTitle>
           <DialogDescription>
-            {t(
-              "Trợ lý cá nhân của bạn · Chỉ sử dụng dữ liệu minh họa",
-              "Your personal assistant · Uses demo data only",
-            )}
+            {isLive
+              ? t(
+                  "Trợ lý cá nhân của bạn · Công việc chạy qua máy chủ CampusFlow",
+                  "Your personal assistant · Tasks run through the CampusFlow server",
+                )
+              : t(
+                  "Trợ lý cá nhân của bạn · Chỉ sử dụng dữ liệu minh họa",
+                  "Your personal assistant · Uses demo data only",
+                )}
           </DialogDescription>
           <form
             className="flex gap-2 mt-4"

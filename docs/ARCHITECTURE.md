@@ -22,14 +22,16 @@ Gmail (readonly) / campus RSS / schedules / protected webhook
                          │ validated Finding
            analysis + awaiting_approval event
                          ▼
-      FastAPI cookie-authenticated /api/tasks + SSE
+      FastAPI cookie-authenticated /api/v1 + SSE
                          ▼
-        React single task store → Dashboard / 2D Office
+        TanStack Query task store → Dashboard / Workspace / 2D Office
                          │ human decision
               approval + terminal state + event
 ```
 
-The sample button bypasses n8n only for the first fixture smoke test and uses the same ingestion service. Import WF-01 and WF-03 to test the automation boundary. n8n receives the accepted task ID; it never waits for AI or sets task state. No in-process FastAPI background tasks and no Redis required in this slice.
+The browser talks to its own origin only. In development Vite proxies `/api` to FastAPI; in the container the Node server (`src/server.ts`) proxies `/api` to `http://api:8000` on the private Compose network. The session cookie therefore stays first-party and no container hostname appears in browser code. `/internal/` is never proxied.
+
+Dashboard, AI Workspace and Virtual Office all render the same server task list from TanStack Query. SSE updates coalesce into that cache and trigger a reconciliation fetch on terminal states; demo mode keeps the same shape entirely in memory. n8n receives the accepted task ID; it never waits for AI or sets task state. No in-process FastAPI background tasks and no Redis required in this slice.
 
 ## Persistence and reliability
 
@@ -76,13 +78,17 @@ Internal endpoints require `Authorization: Bearer <INTERNAL_API_TOKEN>` and are 
 
 Example public fixture contract: [`fixtures/gmail.json`](../fixtures/gmail.json). Allowed workflows: WF-01/gmail, WF-02/announcement, WF-04/briefing. WF-03 is transport, not a new source identity. Required fields: `schema_version:1`, workflow ID, stable `external_id`, upstream execution ID, source, explicit `fixture`, subject, sender, text. No caller-controlled owner. Extra fields are rejected; text limited to 20,000 characters, subject 300. Live integration data is rejected while `AI_MODE=fixture`.
 
-Browser API uses an HttpOnly SameSite=Strict session cookie:
+Browser API uses an HttpOnly SameSite=Strict session cookie. The current version is `/api/v1`; the same router is still mounted at `/api` for backward compatibility, and new clients use `/api/v1`:
 
-- `POST /api/login`, `POST /api/logout`, `GET /api/me`
-- `GET /api/tasks` (latest 200; no pagination yet)
-- `POST /api/demo` (fixed fixture ID; fixture mode only)
-- `POST /api/tasks/{id}/decision` with `{ "decision": "approve" | "reject" }`
-- `GET /api/events` (SSE, task events, monotonic event IDs, session_expired event)
+- `POST /api/v1/login`, `POST /api/v1/logout`, `GET /api/v1/me`
+- `GET /api/v1/tasks` (latest 200; no pagination yet)
+- `POST /api/v1/tasks` with `{ "title": str, "client_id": str }` (idempotent per client ID per owner)
+- `GET /api/v1/tasks/{id}` and `GET /api/v1/tasks/{id}/history`
+- `POST /api/v1/tasks/{id}/decision` with `{ "decision": "approve" | "reject" }`
+- `POST /api/v1/tasks/{id}/cancel`, `POST /api/v1/tasks/{id}/retry`
+- `GET /api/v1/agents`
+- `POST /api/v1/demo` (fixed fixture ID; fixture mode only)
+- `GET /api/v1/events` (SSE, task events, monotonic event IDs, session_expired event)
 
 Every browser mutation requires `X-CampusFlow: 1`; supplied Origin must equal `PUBLIC_ORIGIN`. No permissive CORS. Internal bearer tokens cannot log into browser APIs and session cookies cannot authenticate internal APIs. Health checks verify DB reachability only, **not** worker/n8n/Gmail health.
 
@@ -103,7 +109,7 @@ Agent prompts treat message text as untrusted data. No send/delete/modify creden
 
 ## Security and operational limits
 
-- Loopback host ports only. API/PostgreSQL have no host ports. Reverse proxy exposes `/api/` but blocks `/internal/`.
+- Loopback host ports only. API/PostgreSQL have no host ports. The frontend reverse proxy exposes `/api/` but blocks `/internal/`.
 - n8n native owner authentication must be initialized locally; no removed/deprecated n8n basic-auth flags. Do not use a tunnel or reverse proxy to expose its first-run setup page.
 - Separate n8n and application DB roles/databases, encrypted n8n credential storage, env access blocked in workflow nodes. Workflows contain no keys, credential IDs, private data or pinned runtime data.
 - n8n success/error/manual execution persistence disabled to reduce mail retention. The editor can still show manual data in memory; do not share screenshots/exports. Application PostgreSQL intentionally stores ingested text; use disk encryption, local backups and least-privilege host access.

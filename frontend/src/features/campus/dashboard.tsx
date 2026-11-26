@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useCampus } from "./store";
 import { AgentAvatar, AgentDialog, Pill, SectionTitle, DemoNote, OfficeFloorPlan } from "./shared";
+import { statusMeta } from "./task";
 import { type AgentId } from "./model";
 
 function BriefingArtwork() {
@@ -62,7 +63,8 @@ function BriefingArtwork() {
 }
 
 export function Dashboard() {
-  const { t, profile, items, deadlines, tasks, runTask, toggleDeadline } = useCampus();
+  const { t, profile, items, deadlines, tasks, runTask, toggleDeadline, modeLabel, isLive } =
+    useCampus();
   const navigate = useNavigate();
   const [agent, setAgent] = useState<AgentId | null>(null);
   const [custom, setCustom] = useState(false);
@@ -104,7 +106,9 @@ export function Dashboard() {
     {
       label: t("Công việc AI", "AI tasks"),
       value: tasks.length,
-      detail: t("Trong phiên mô phỏng này", "In this demo session"),
+      detail: isLive
+        ? t("Đồng bộ từ máy chủ", "Synced from the server")
+        : t("Trong phiên mô phỏng này", "In this demo session"),
       icon: ListTodo,
       tone: "amber",
       to: "/workspace" as const,
@@ -233,7 +237,7 @@ export function Dashboard() {
                   >
                     <span className="status-dot" />
                     {["Flow", "Milo", "Nova"][i]}{" "}
-                    <span className="text-muted-foreground">· Demo</span>
+                    <span className="text-muted-foreground">· {modeLabel}</span>
                   </Button>
                 ))}
               </div>
@@ -242,11 +246,15 @@ export function Dashboard() {
                   <AgentAvatar id="supervisor" size="small" />
                   <AgentAvatar id="mail" size="small" />
                   <AgentAvatar id="academic" size="small" />
-                  <span>{t("3 trợ lý sẵn sàng mô phỏng", "3 agents ready for simulation")}</span>
+                  <span>
+                    {isLive
+                      ? t("3 vai trò trợ lý được cấu hình", "3 configured agent roles")
+                      : t("3 trợ lý sẵn sàng mô phỏng", "3 agents ready for simulation")}
+                  </span>
                 </div>
                 <span className="flex items-center gap-1.5">
                   <span className="status-dot" />
-                  {t("Phiên demo", "Demo session")}
+                  {isLive ? t("Phiên máy chủ", "Server session") : t("Phiên demo", "Demo session")}
                 </span>
               </div>
             </section>
@@ -373,13 +381,9 @@ export function Dashboard() {
                       <AgentAvatar id={task.agentId} />
                       <div>
                         <h3>{task.title}</h3>
-                        <p>
-                          {task.status === "completed"
-                            ? t("Đã hoàn thành mô phỏng", "Simulation completed")
-                            : t("Cần quyền truy cập bên ngoài", "External access required")}
-                        </p>
+                        <p>{t(statusMeta[task.status].vi, statusMeta[task.status].en)}</p>
                       </div>
-                      <Pill>Demo</Pill>
+                      <Pill>{modeLabel}</Pill>
                     </div>
                   ))
                 : (["supervisor", "mail", "academic"] as const).map((id, i) => (

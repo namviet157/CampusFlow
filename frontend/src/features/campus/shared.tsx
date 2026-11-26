@@ -2,6 +2,7 @@ import { Bot, ArrowUpRight, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { agents, type AgentId } from "./model";
+import { statusMeta } from "./task";
 import { useCampus } from "./store";
 import { useId, useState, type ReactNode } from "react";
 
@@ -110,7 +111,7 @@ export function PageHeading({
   );
 }
 export function AgentDialog({ id, onClose }: { id: AgentId | null; onClose: () => void }) {
-  const { tasks, runTask, t } = useCampus();
+  const { tasks, runTask, t, modeLabel } = useCampus();
   const [input, setInput] = useState("");
   const agent = agents.find((a) => a.id === id);
   return (
@@ -127,9 +128,7 @@ export function AgentDialog({ id, onClose }: { id: AgentId | null; onClose: () =
         </DialogTitle>
         <DialogDescription>
           {agent?.role} ·{" "}
-          {agent?.enabled
-            ? t("Chế độ mô phỏng", "Simulation mode")
-            : t("Đang lên kế hoạch", "Planned")}
+          {agent?.enabled ? modeLabel : t("Đang lên kế hoạch", "Planned")}
         </DialogDescription>
         <div className="agent-details">
           <h3>{t("Năng lực", "Capabilities")}</h3>
@@ -143,7 +142,7 @@ export function AgentDialog({ id, onClose }: { id: AgentId | null; onClose: () =
           <h3>{t("Lịch sử công việc", "Task history")}</h3>
           {tasks.filter((task) => task.agentId === id).length === 0 ? (
             <p>
-              {t("Chưa có công việc trong phiên demo này.", "No tasks in this demo session yet.")}
+              {t("Chưa có công việc nào.", "No tasks yet.")}
             </p>
           ) : (
             tasks
@@ -151,8 +150,8 @@ export function AgentDialog({ id, onClose }: { id: AgentId | null; onClose: () =
               .map((task) => (
                 <div className="task-history" key={task.id}>
                   <strong>{task.title}</strong>
-                  <Pill tone={task.status === "completed" ? "green" : "amber"}>
-                    {task.status === "completed" ? "Hoàn tất mô phỏng" : "Cần phê duyệt"}
+                  <Pill tone={statusMeta[task.status].tone}>
+                    {t(statusMeta[task.status].vi, statusMeta[task.status].en)}
                   </Pill>
                   <p>{task.result}</p>
                 </div>
@@ -206,14 +205,19 @@ export function Empty({
   );
 }
 export function DemoNote() {
-  const { t } = useCampus();
+  const { t, isLive } = useCampus();
   return (
     <span className="demo-note">
-      <span className="status-dot amber-dot" />
-      {t(
-        "Dữ liệu minh họa · Chưa kết nối dịch vụ bên ngoài",
-        "Demo data · External services not connected",
-      )}
+      <span className={`status-dot ${isLive ? "green-dot" : "amber-dot"}`} />
+      {isLive
+        ? t(
+            "Máy chủ đã kết nối · Gmail và dịch vụ ngoài vẫn tắt",
+            "Server connected · Gmail and external services stay disabled",
+          )
+        : t(
+            "Dữ liệu minh họa · Chưa kết nối dịch vụ bên ngoài",
+            "Demo data · External services not connected",
+          )}
     </span>
   );
 }

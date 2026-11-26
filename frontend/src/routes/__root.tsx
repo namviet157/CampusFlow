@@ -11,6 +11,8 @@ import {
 import { useEffect, type ReactNode } from "react";
 import { CampusProvider } from "@/features/campus/store";
 import { AppShell } from "@/features/campus/shell";
+import { AuthProvider } from "@/features/auth/auth";
+import { AuthGate } from "@/features/auth/login";
 import { Toaster } from "@/components/ui/sonner";
 
 import appCss from "../styles.css?url";
@@ -137,12 +139,16 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <CampusProvider>
-        <AppShell>
-          <Outlet />
-        </AppShell>
-        <Toaster richColors position="bottom-right" />
-      </CampusProvider>
+      <AuthProvider>
+        <CampusProvider>
+          <AuthGate>
+            <AppShell>
+              <Outlet />
+            </AppShell>
+          </AuthGate>
+          <Toaster richColors position="bottom-right" />
+        </CampusProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

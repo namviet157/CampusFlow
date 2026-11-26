@@ -12,9 +12,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { useCampus } from "./store";
 import { agents, type AgentId } from "./model";
+import { statusMeta } from "./task";
 import { PageHeading, Pill, AgentAvatar, AgentDialog, SectionTitle, DemoNote, OfficeFloorPlan } from "./shared";
 export function Office() {
-  const { t, tasks } = useCampus();
+  const { t, tasks, modeLabel, isLive } = useCampus();
   const [selected, setSelected] = useState<AgentId | null>(null);
   return (
     <>
@@ -25,8 +26,10 @@ export function Office() {
           "Your team. Your space. Moving forward together.",
         )}
       >
-        <Pill tone="green">3 {t("trợ lý mô phỏng", "demo agents")}</Pill>
-        <Pill>Demo</Pill>
+        <Pill tone="green">
+          3 {t(isLive ? "trợ lý" : "trợ lý mô phỏng", isLive ? "agents" : "demo agents")}
+        </Pill>
+        <Pill>{modeLabel}</Pill>
       </PageHeading>
       <div className="office-layout">
         <section className="panel">
@@ -83,10 +86,8 @@ export function Office() {
                     {!a.enabled
                       ? t("Đang lên kế hoạch", "Planned")
                       : task
-                        ? task.status === "completed"
-                          ? t("Hoàn tất mô phỏng", "Simulation complete")
-                          : t("Cần phê duyệt", "Approval needed")
-                        : t("Chờ công việc · Demo", "Awaiting task · Demo")}
+                        ? t(statusMeta[task.status].vi, statusMeta[task.status].en)
+                        : t("Chờ công việc", "Awaiting task")}
                   </div>
                 </div>
               </Button>
@@ -104,7 +105,21 @@ const prompts = [
   "Tổng hợp các deadline trong tuần.",
 ];
 export function Workspace() {
-  const { t, tasks, runTask, approveTask } = useCampus();
+  const {
+    t,
+    tasks,
+    runTask,
+    approveTask,
+    rejectTask,
+    cancelTask,
+    retryTask,
+    modeLabel,
+    isLive,
+    aiMode,
+    tasksLoading,
+    tasksError,
+    refreshTasks,
+  } = useCampus();
   const [input, setInput] = useState("");
   const [agent, setAgent] = useState<AgentId | null>(null);
   return (
@@ -118,7 +133,7 @@ export function Workspace() {
       >
         <Pill tone="violet">
           <Sparkles className="size-3" />
-          {t("Chế độ mô phỏng", "Simulation mode")}
+          {modeLabel}
         </Pill>
       </PageHeading>
       <div className="chat-layout">
@@ -133,14 +148,33 @@ export function Workspace() {
                 <p>{t("Bạn cần hỗ trợ điều gì hôm nay?", "What can I help you with today?")}</p>
               </div>
             </div>
-            {tasks.length === 0 && (
+            {tasksLoading && (
               <div className="chat-bubble">
-                <Pill>Demo</Pill>
+                <p>{t("Đang tải công việc từ máy chủ…", "Loading tasks from the server…")}</p>
+              </div>
+            )}
+            {tasksError && (
+              <div className="chat-bubble">
+                <Pill tone="pink">{t("Lỗi kết nối", "Connection error")}</Pill>
+                <p className="mt-2">{tasksError}</p>
+                <Button variant="outline" size="sm" className="mt-3" onClick={refreshTasks}>
+                  {t("Thử lại", "Retry")}
+                </Button>
+              </div>
+            )}
+            {tasks.length === 0 && !tasksLoading && (
+              <div className="chat-bubble">
+                <Pill>{modeLabel}</Pill>
                 <p>
-                  {t(
-                    "Mình có thể tổng hợp email, thông báo và deadline từ dữ liệu mẫu. Các kết quả là mô phỏng, không truy cập dịch vụ thật. Hãy chọn một yêu cầu bên cạnh hoặc viết yêu cầu của bạn.",
-                    "I can summarize emails, announcements and deadlines from sample data. Results are simulations, with no access to real services. Choose a suggestion or write your request.",
-                  )}
+                  {isLive
+                    ? t(
+                        "Mình nhận yêu cầu qua máy chủ CampusFlow và xếp vào hàng đợi bền vững. Kết quả do agent tạo ra sẽ chờ bạn duyệt. Gmail và hành động bên ngoài vẫn tắt.",
+                        "I accept requests through the CampusFlow server and queue them durably. Agent results wait for your approval. Gmail and external actions stay disabled.",
+                      )
+                    : t(
+                        "Mình có thể tổng hợp email, thông báo và deadline từ dữ liệu mẫu. Các kết quả là mô phỏng, không truy cập dịch vụ thật. Hãy chọn một yêu cầu bên cạnh hoặc viết yêu cầu của bạn.",
+                        "I can summarize emails, announcements and deadlines from sample data. Results are simulations, with no access to real services. Choose a suggestion or write your request.",
+                      )}
                 </p>
               </div>
             )}
@@ -155,26 +189,14 @@ export function Workspace() {
                     <strong className="text-xs">
                       {agents.find((a) => a.id === task.agentId)?.name}
                     </strong>
-                    <Pill
-                      tone={
-                        task.status === "completed"
-                          ? "green"
-                          : task.status === "error"
-                            ? "pink"
-                            : "amber"
-                      }
-                    >
-                      {task.status === "completed"
-                        ? t("Hoàn tất mô phỏng", "Simulation complete")
-                        : task.status === "error"
-                          ? t("Chưa kết nối", "Not connected")
-                          : t("Cần phê duyệt", "Approval required")}
+                    <Pill tone={statusMeta[task.status].tone}>
+                      {t(statusMeta[task.status].vi, statusMeta[task.status].en)}
                     </Pill>
                   </div>
                   <p>{task.result}</p>
                   <details>
                     <summary>
-                      {t("Chi tiết thực thi mô phỏng", "Simulation execution details")}
+                      {t("Chi tiết thực thi", "Execution details")}
                     </summary>
                     <ol className="list-decimal pl-4 mt-2">
                       {task.steps.map((step) => (
@@ -182,24 +204,45 @@ export function Workspace() {
                       ))}
                     </ol>
                     <p className="mt-3">
-                      {t(
-                        "Nguồn: fixtures nội bộ · Không gọi công cụ bên ngoài",
-                        "Sources: internal fixtures · No external tools called",
-                      )}
+                      {isLive
+                        ? t(
+                            `Nguồn: máy chủ CampusFlow · AI ${aiMode ?? "unknown"} · Không gọi công cụ bên ngoài`,
+                            `Sources: CampusFlow server · AI ${aiMode ?? "unknown"} · No external tools called`,
+                          )
+                        : t(
+                            "Nguồn: fixtures nội bộ · Không gọi công cụ bên ngoài",
+                            "Sources: internal fixtures · No external tools called",
+                          )}
                     </p>
                     <p>ID: {task.id}</p>
                   </details>
-                  {task.status === "waiting_approval" && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="mt-4"
-                      onClick={() => approveTask(task.id)}
-                    >
-                      <ShieldCheck />
-                      {t("Phê duyệt mô phỏng", "Approve simulation")}
-                    </Button>
-                  )}
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {task.status === "waiting_approval" && (
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => approveTask(task.id)}
+                        >
+                          <ShieldCheck />
+                          {t("Phê duyệt kết quả", "Approve result")}
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => rejectTask(task.id)}>
+                          {t("Từ chối", "Reject")}
+                        </Button>
+                      </>
+                    )}
+                    {(task.status === "queued" || task.status === "running") && (
+                      <Button variant="ghost" size="sm" onClick={() => cancelTask(task.id)}>
+                        {t("Hủy công việc", "Cancel task")}
+                      </Button>
+                    )}
+                    {task.status === "error" && (
+                      <Button variant="outline" size="sm" onClick={() => retryTask(task.id)}>
+                        {t("Thử lại", "Retry")}
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}
@@ -272,10 +315,15 @@ export function Workspace() {
               ))}
           </section>
           <p className="initial-note mt-5">
-            {t(
-              "Chưa có AI hay workflow thật được thực thi. Lịch sử đồng bộ với Tổng quan và Văn phòng AI trong phiên này.",
-              "No real AI or workflows execute. History is shared with Overview and AI Office in this session.",
-            )}
+            {isLive
+              ? t(
+                  "Công việc được xử lý bởi worker bền vững và đồng bộ với Tổng quan, Văn phòng AI qua máy chủ. Không có email hay lịch bên ngoài nào được gửi.",
+                  "Tasks are processed by the durable worker and shared with Overview and AI Office through the server. No external email or calendar actions are sent.",
+                )
+              : t(
+                  "Chưa có AI hay workflow thật được thực thi. Lịch sử đồng bộ với Tổng quan và Văn phòng AI trong phiên này.",
+                  "No real AI or workflows execute. History is shared with Overview and AI Office in this session.",
+                )}
           </p>
         </div>
       </div>

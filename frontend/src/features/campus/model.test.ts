@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { agents, makeDemoTask, resolveAgent, apiContracts } from "./model";
+import { agents, makeDemoTask, resolveAgent } from "./model";
+import { EVENTS_PATH } from "@/lib/api/config";
 
 describe("CampusFlow demo safety", () => {
   it("enables only Supervisor, Mail and Academic in the initial office", () => {
@@ -28,6 +29,6 @@ describe("CampusFlow demo safety", () => {
     expect(resolveAgent("Tìm những thông báo quan trọng của khoa.")).toBe("academic");
   });
   it("exposes the required event stream contract", () => {
-    expect(apiContracts.events).toBe("/api/v1/events/stream");
+    expect(EVENTS_PATH).toBe("/api/v1/events");
   });
 });

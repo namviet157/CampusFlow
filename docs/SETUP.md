@@ -4,15 +4,30 @@
 
 1. Start the stack using the root README. Visit `http://localhost:5678` **only on this computer**. Create the native n8n owner account with a unique password before importing workflows. Leave user management enabled. Enable MFA if offered by the installed edition.
 2. Import `n8n/workflows/WF-03.json`, then WF-01, WF-02 and WF-04 using **Import from file**. All are inactive. All schedule triggers and the optional webhook node are disabled.
-3. In n8n Credentials, create a **Header Auth** credential: name `Authorization`, value `Bearer ` followed by your local `.env` `INTERNAL_API_TOKEN`. Assign it to WF-03 **Enqueue only** and WF-04 **Read briefing context**. This is a credential-store entry, **not** a node parameter. Never paste secrets into JSON exports or workflow Code nodes.
-4. In every **Dispatch** Execute Sub-workflow node (WF-01/02/04), select the imported WF-03 from n8n's workflow selector. The exported placeholder `SELECT_IMPORTED_WF03_ID` must be replaced with the instance's actual workflow selection. WF-03 uses same-owner callers and passthrough inputs.
-5. Run WF-01 using **Manual fixture**. Do **not** enable Gmail poll. Confirm WF-03's real HTTP result is 202 and contains a task ID. That acknowledges a queued task, not completed AI processing.
-6. Sign in to the dashboard and watch it become **Needs your review**. If you already used the sample button, this exact fixture intentionally deduplicates to that task (including a previously kept task). Do not expect another task.
-7. WF-02 manual fixture exercises Academic Agent. WF-04 manual briefing reads the current API context and queues a local briefing. No Gmail OAuth or LLM key is needed in fixture mode.
+3. After assigning the credential in step 4, **publish WF-03** (n8n 2.x calls only the published version of a sub-workflow; a caller otherwise fails with “Workflow is not active and cannot be executed”). Use the workflow menu → **Publish**, or the CLI:
+   ```powershell
+   docker compose run --rm --no-deps n8n publish:workflow --id=<WF-03 id>
+   ```
+   Keep WF-01/02/04 inactive until their live gates are deliberately opened.
+4. In n8n Credentials, create a **Header Auth** credential: name `Authorization`, value `Bearer ` followed by your local `.env` `INTERNAL_API_TOKEN`. Assign it to WF-03 **Enqueue only** and WF-04 **Read briefing context**. This is a credential-store entry, **not** a node parameter. Never paste secrets into JSON exports or workflow Code nodes. A published WF-03 keeps the credential reference; if you re-import WF-03, publish it again.
+5. In every **Dispatch** Execute Sub-workflow node (WF-01/02/04), select the imported WF-03 from n8n's workflow selector. The exported placeholder `SELECT_IMPORTED_WF03_ID` must be replaced with the instance's actual workflow selection. WF-03 uses same-owner callers and passthrough inputs.
+6. Run WF-01 using **Manual fixture**. Do **not** enable Gmail poll. Confirm WF-03's real HTTP result is 202 and contains a task ID. That acknowledges a queued task, not completed AI processing.
+7. Sign in to the dashboard and watch it become **Cần bạn duyệt** (needs your review). If you already used the manual request button, this exact fixture intentionally deduplicates to that task (including a previously approved task). Do not expect another task.
+8. WF-02 manual fixture exercises Academic Agent. WF-04 manual briefing reads the current API context and queues a local briefing. No Gmail OAuth or LLM key is needed in fixture mode.
 
 API authentication is enforced even on the private Docker network. The browser proxy deliberately does not expose `/internal/`; n8n connects to `http://api:8000` over Compose networking. Do not change that to localhost inside n8n (localhost would mean the n8n container itself).
 
-Imports have been statically checked, **not runtime-imported/executed in n8n in the implementation environment**. If the pinned n8n version requests node parameter migration, inspect it locally and repeat fixture acceptance before enabling a schedule. Do not mistake static JSON validity for integration verification.
+### Fixture acceptance already observed in this workspace
+
+The pinned `docker.n8n.io/n8nio/n8n:2.46.6` image was started with the Compose stack, the four workflows were imported through the n8n CLI, the Header Auth credential was stored in n8n, WF-03 was published, and WF-01/WF-02/WF-04 were executed. Each dispatch returned HTTP 202 to n8n, and the tasks appeared in the API as `awaiting_approval` with provenance `fixture:deterministic-v1`:
+
+- WF-01 → source `gmail`, task “Biology assignment: field journal”, Mail Agent
+- WF-02 → source `announcement`, task “Library study hours extended”, Academic Agent
+- WF-04 → source `briefing`, task “Daily briefing &lt;UTC date&gt;”, Supervisor
+
+This verifies the n8n → private API → durable queue → worker → review path with deterministic fixtures. It does **not** verify Gmail OAuth, an RSS feed, an LLM provider or any external delivery. Re-run the same steps after changing n8n versions or importing edited workflows.
+
+Actual Gmail must remain off until section B is complete and observed.
 
 ## B. Configure read-only Gmail OAuth (live gate)
 

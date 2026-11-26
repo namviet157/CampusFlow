@@ -10,9 +10,24 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
+  // Self-hosted Docker runtime: emit a Node server instead of the Cloudflare Worker.
+  // Inside Lovable builds LOVABLE_NITRO_PRESET still pins the platform target.
+  nitro: { preset: "node-server" },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
+  },
+  vite: {
+    server: {
+      // Dev only. Production proxies /api through src/server.ts so container traffic
+      // never uses localhost.
+      proxy: {
+        "/api": {
+          target: process.env["API_PROXY_TARGET"] ?? "http://127.0.0.1:8000",
+          changeOrigin: false,
+        },
+      },
+    },
   },
 });

@@ -55,6 +55,12 @@ class AnalysisView(BaseModel):
     provenance: str
 
 
+class JobView(BaseModel):
+    status: str
+    attempts: int
+    last_error: str | None = None
+
+
 class TaskView(BaseModel):
     id: str
     title: str
@@ -64,6 +70,7 @@ class TaskView(BaseModel):
     created_at: str
     updated_at: str
     analysis: AnalysisView | None = None
+    job: JobView | None = None
 
 
 class HistoryItem(BaseModel):
@@ -73,15 +80,8 @@ class HistoryItem(BaseModel):
     created_at: str
 
 
-class JobView(BaseModel):
-    status: str
-    attempts: int
-    last_error: str | None = None
-
-
 class TaskDetailView(TaskView):
     history: list[HistoryItem] = Field(default_factory=list)
-    job: JobView | None = None
 
 
 class IngestResult(BaseModel):

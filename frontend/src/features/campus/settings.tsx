@@ -10,6 +10,7 @@ import {
   Check,
   Shield,
   Plus,
+  LogOut,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -46,7 +47,18 @@ function ProfileFields({ draft, setDraft }: { draft: Profile; setDraft: (p: Prof
   );
 }
 export function Settings() {
-  const { profile, updateProfile, t, language, setLanguage } = useCampus();
+  const {
+    profile,
+    updateProfile,
+    t,
+    language,
+    setLanguage,
+    isLive,
+    aiMode,
+    modeLabel,
+    streamConnected,
+    signOut,
+  } = useCampus();
   const [draft, setDraft] = useState(profile);
   const [notify, setNotify] = useState(true);
   const [onboarding, setOnboarding] = useState(false);
@@ -150,15 +162,22 @@ export function Settings() {
           </div>
           <div className="integration-row">
             <div>
-              <strong>n8n / FastAPI / LangGraph</strong>
+              <strong>FastAPI / worker / n8n</strong>
               <p>
-                {t(
-                  "Chưa cấu hình máy chủ. Chỉ có hợp đồng tích hợp và mô phỏng.",
-                  "Server not configured. Integration contracts and simulation only.",
-                )}
+                {isLive
+                  ? t(
+                      "Phiên API đã xác thực. Trạng thái worker và n8n chưa được kiểm tra tự động.",
+                      "API session authenticated. Worker and n8n health are not automatically checked.",
+                    )
+                  : t(
+                      "Chưa cấu hình máy chủ. Chỉ có hợp đồng tích hợp và mô phỏng.",
+                      "Server not configured. Integration contracts and simulation only.",
+                    )}
               </p>
             </div>
-            <Pill tone="amber">{t("Chưa kết nối", "Not connected")}</Pill>
+            <Pill tone={isLive ? "green" : "amber"}>
+              {isLive ? t("API đã kết nối", "API connected") : t("Chưa kết nối", "Not connected")}
+            </Pill>
           </div>
           <div className="mt-5">
             <label className="form-field">
@@ -235,6 +254,41 @@ export function Settings() {
             </div>
             <Switch checked={notify} onCheckedChange={setNotify} aria-label="Bật thông báo" />
           </div>
+        </section>
+        <section className="settings-section">
+          <h2 className="flex items-center gap-2">
+            <Shield className="size-4" />
+            {t("Phiên đăng nhập", "Sign-in session")}
+          </h2>
+          <div className="integration-row">
+            <div>
+              <strong>{isLive ? "CampusFlow API" : t("Demo trong bộ nhớ", "In-memory demo")}</strong>
+              <p>
+                {isLive
+                  ? t(
+                      `Cookie HttpOnly · AI ${aiMode ?? "unknown"} · SSE ${streamConnected ? "đã kết nối" : "đang kết nối lại"}`,
+                      `HttpOnly cookie · AI ${aiMode ?? "unknown"} · SSE ${streamConnected ? "connected" : "reconnecting"}`,
+                    )
+                  : t(
+                      "Không có máy chủ nào được gọi. Dữ liệu chỉ tồn tại trong tab này.",
+                      "No server is called. Data lives only in this tab.",
+                    )}
+              </p>
+            </div>
+            <Pill tone={isLive ? "green" : "amber"}>{modeLabel}</Pill>
+          </div>
+          {isLive && (
+            <Button variant="outline" className="mt-4" onClick={() => void signOut()}>
+              <LogOut />
+              {t("Đăng xuất", "Sign out")}
+            </Button>
+          )}
+          <p className="initial-note mt-3">
+            {t(
+              "Phiên được khôi phục bằng cookie HttpOnly; không có token nào trong localStorage.",
+              "The session is restored from an HttpOnly cookie; no token is kept in localStorage.",
+            )}
+          </p>
         </section>
         <section className="settings-section">
           <h2 className="flex gap-2 items-center">
