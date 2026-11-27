@@ -59,6 +59,10 @@ services:
 
   api:
     <<: *backend
+    command: [uvicorn, app.main:app, --host, "0.0.0.0", --port, "8000", --no-access-log]
+    environment:
+      <<: *backend-env
+      N8N_STATUS_ENABLED: "true"
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
       interval: 5s

@@ -9,7 +9,7 @@ from sqlalchemy import and_, or_, select
 from app.agents import graph
 from app.config import settings
 from app.db import SessionLocal
-from app.models import Analysis, Job, Task, now, uid
+from app.models import Analysis, Job, Task, WorkerStatus, now, uid
 from app.service import transition
 
 log = logging.getLogger(__name__)
@@ -89,8 +89,13 @@ def main():
 
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
+    next_observation = 0
     while not stopping:
         try:
+            if time.monotonic() >= next_observation:
+                with SessionLocal.begin() as db:
+                    db.merge(WorkerStatus(id="main", seen_at=now(), state="polling"))
+                next_observation = time.monotonic() + 10
             if not run_once():
                 time.sleep(1)
         except Exception:

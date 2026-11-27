@@ -1,4 +1,4 @@
-"""Run an isolated Phase 2 stack (SQLite + API + worker + Vite) and browser E2E.
+"""Run an isolated CampusFlow stack (SQLite + API + worker + Vite) and browser E2E.
 
 Requires backend deps, `npm ci` and `npx playwright install chromium` in
 frontend/. Does not validate PostgreSQL, Docker images or n8n; a separate
@@ -51,16 +51,23 @@ def main():
             "PUBLIC_ORIGIN": "http://127.0.0.1:5173",
             "ALLOWED_ORIGINS": "http://127.0.0.1:5173,http://localhost:5173",
             "AI_MODE": "fixture",
+            "ALLOW_TEST_FIXTURES": "true",
             "VITE_API_MODE": "live",
             "API_PROXY_TARGET": "http://127.0.0.1:8000",
         }
         env["E2E_PASSWORD"] = env["STUDENT_PASSWORD"]
         env["E2E_BASE_URL"] = "http://127.0.0.1:5173"
+        env["E2E_ISOLATED"] = "1"
+        env["N8N_STATUS_ENABLED"] = "false"
         subprocess.run(
             [sys.executable, "-m", "alembic", "upgrade", "head"],
             cwd=ROOT / "backend",
             env=env,
             check=True,
+        )
+        subprocess.run(
+            [sys.executable, str(ROOT / "scripts/seed_browser_e2e.py")],
+            cwd=ROOT / "backend", env={**env, "PYTHONPATH": str(ROOT / "backend")}, check=True,
         )
         owned = []
         try:

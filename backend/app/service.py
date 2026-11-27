@@ -45,6 +45,8 @@ def ingest(db, payload: Ingestion, agent: str | None = None, owner_id: str = "st
         raise HTTPException(422, "Workflow disabled or source mismatch")
     if settings().ai_mode == "fixture" and not payload.fixture:
         raise HTTPException(409, "Live ingestion disabled in fixture mode")
+    if payload.fixture and not settings().fixtures_allowed:
+        raise HTTPException(409, "Fixtures require a separate test environment")
     # n8n execution IDs change on retries; source identity and semantic payload do not.
     semantic = payload.model_dump(exclude={"n8n_execution_id"})
     digest = hashlib.sha256(json.dumps(semantic, sort_keys=True).encode()).hexdigest()

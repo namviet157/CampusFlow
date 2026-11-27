@@ -5,6 +5,7 @@ os.environ.setdefault("INTERNAL_API_TOKEN", "test-internal-" + "a" * 40)
 os.environ.setdefault("STUDENT_PASSWORD", "test-student-" + "b" * 24)
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 os.environ["AI_MODE"] = "fixture"
+os.environ["ALLOW_TEST_FIXTURES"] = "true"
 
 import pytest
 from alembic import command

@@ -1,6 +1,6 @@
 # CampusFlow AI Office
 
-Private, local-only student workspace. **Phase 1 defaults to fixture processing, not live AI or Gmail.** n8n owns external triggers; FastAPI owns business state; a separate LangGraph worker owns reasoning. Dashboard and 2D office share persisted task state over SSE.
+Private, local-only student workspace. **Tập trung hôm nay** shows real items already stored in CampusFlow. n8n owns external triggers, FastAPI owns business state, and a separate LangGraph worker handles AI requests. Work surfaces share PostgreSQL records and refresh over SSE.
 
 ## Start locally with Docker
 
@@ -14,12 +14,17 @@ docker compose logs migrate api worker
 ```
 
 1. Open **http://localhost:8080**. Sign in with `STUDENT_PASSWORD` from your local `.env` file. The session is an HttpOnly cookie; no token is stored in the browser.
-2. Open **AI Workspace** and send a request (for example “Kiểm tra email học vụ hôm nay”). The request is queued durably, a separate worker runs the fixture LangGraph, and the task moves through `queued → running → awaiting_approval`. The status pill in the header follows the live SSE stream.
-3. Approve or reject the result in the workspace. Approval records the decision; it does not send mail or submit work.
-4. **Overview** and **Virtual office** read the same persisted task list, so all three pages show the same state.
-5. Open **http://localhost:5678** locally and create n8n's owner account immediately. Complete [n8n setup](docs/SETUP.md) to run the same fixture through n8n.
+2. Use **Tổng quan** to see what needs review, **Hộp thư** for imported mail, and **Lịch & công việc** for due dates. Confirm a sourced date to add it to the CampusFlow calendar.
+3. **AI Workspace** shows saved AI outputs and accepts new AI requests when the backend provider is configured. Approving an output does not mark the work complete, send mail, or modify an outside calendar.
+4. **Nguồn & tự động hóa** shows observed integration status. Open **http://localhost:5678** locally for n8n setup. See [n8n setup](docs/SETUP.md) before connecting sources or enabling a schedule.
 
-The container serves the app and proxies `/api` to the private `api` service on the same origin, so the session cookie is first-party and no container hostname is hardcoded in browser code. `VITE_API_MODE=live` is baked into the image at build time (see `frontend/Dockerfile`); the default outside Docker stays `demo` and never contacts a server.
+The container proxies `/api` to FastAPI on the same origin. `VITE_API_MODE=live` selects the server-backed UI, independently of whether a live AI provider is available. The old in-memory UI is a disconnected development preview; it is not used by the Compose frontend. Use a separate test database/stack for fixtures.
+
+For a new installation, after n8n starts, install the restricted [status projection](infra/n8n-status.sql) once to observe Gmail workflow configuration. In PowerShell:
+
+```powershell
+Get-Content -Raw infra/n8n-status.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d n8n
+```
 
 Secrets are generated locally, not printed or committed. `scripts/configure.py` refuses to overwrite an existing `.env`. Database initialization occurs only on a fresh volume; changing a password in `.env` alone does not rotate existing DB roles. Back up the n8n encryption key with its database. Do **not** delete volumes to troubleshoot without a backup.
 
@@ -46,7 +51,7 @@ cd ..
 .venv/Scripts/python.exe scripts/test_e2e.py
 ```
 
-`test_e2e.py` starts isolated loopback API/Vite servers and a real background worker, uses a temporary migrated database and generated test secrets, forces `VITE_API_MODE=live`, and runs `scripts/browser_e2e.py` in Chromium before stopping its processes. The browser test covers sign-in, no token in Web Storage, session restore, creating a task, waiting for review, approval, shared state on Overview and Virtual Office, all ten routes at desktop width, the mobile dashboard, and sign-out. Backend tests separately cover rejection, cancellation and retry; the browser test does not exercise those controls or assert every intermediate SSE state. Ports 8000/5173 must be free. It never reads Gmail or calls an LLM.
+`test_e2e.py` starts isolated loopback API/Vite servers and a real worker with a temporary SQLite database and generated credentials. Chromium tests cover fixture exclusion, inbox search and review flags, deadline confirmation, AI approval versus actual work status, shared state and reload, profile persistence, mobile navigation and sign-out. Ports 8000/5173 must be free. The test never accesses Gmail or an LLM.
 
 The container stack is verified separately:
 
@@ -61,6 +66,7 @@ Or set `TEST_POSTGRES_URL` to a **disposable** PostgreSQL database and run pytes
 
 - [PRD and Phase 1 acceptance criteria](docs/PRD.md)
 - [Architecture, contracts, ownership and security](docs/ARCHITECTURE.md)
+- [Tập trung hôm nay: data, status and verification](docs/TODAY.md)
 - [n8n imports, read-only Gmail OAuth and live gates](docs/SETUP.md)
 - [Implementation report and verified/unverified coverage](docs/IMPLEMENTATION_REPORT.md)
 

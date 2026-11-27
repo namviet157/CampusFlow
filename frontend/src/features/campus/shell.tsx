@@ -15,15 +15,13 @@ import {
   PanelLeftOpen,
   Search,
   Bell,
-  ChevronRight,
   ChevronsUpDown,
   GraduationCap,
   Sparkles,
   ArrowUpRight,
-  Plus,
   X,
-  SlidersHorizontal,
   Menu,
+  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -33,12 +31,12 @@ import { AgentAvatar, Pill } from "./shared";
 import { Onboarding } from "./settings";
 const navigation = [
   { to: "/" as const, vi: "Tổng quan", en: "Overview", icon: LayoutDashboard },
-  { to: "/office" as const, vi: "Văn phòng AI", en: "AI Office", icon: Building2 },
-  { to: "/inbox" as const, vi: "Hộp thư thông minh", en: "Smart Inbox", icon: Inbox },
-  { to: "/feed" as const, vi: "Bảng tin", en: "University Feed", icon: Newspaper },
-  { to: "/planner" as const, vi: "Lịch & Deadline", en: "Planner", icon: CalendarDays },
-  { to: "/career" as const, vi: "Cơ hội nghề nghiệp", en: "Career Hub", icon: BriefcaseBusiness },
+  { to: "/inbox" as const, vi: "Hộp thư", en: "Inbox", icon: Inbox },
+  { to: "/planner" as const, vi: "Lịch & công việc", en: "Planner", icon: CalendarDays },
   { to: "/workspace" as const, vi: "AI Workspace", en: "AI Workspace", icon: MessagesSquare },
+  { to: "/feed" as const, vi: "Bảng tin", en: "University Feed", icon: Newspaper },
+  { to: "/office" as const, vi: "Văn phòng AI", en: "AI Office", icon: Building2 },
+  { to: "/career" as const, vi: "Cơ hội nghề nghiệp", en: "Career Hub", icon: BriefcaseBusiness },
   { to: "/automations" as const, vi: "Tự động hóa", en: "Automations", icon: Workflow },
   { to: "/analytics" as const, vi: "Báo cáo", en: "Analytics", icon: ChartNoAxesCombined },
   { to: "/settings" as const, vi: "Cài đặt", en: "Settings", icon: Settings2 },
@@ -46,7 +44,7 @@ const navigation = [
 export function AppShell({ children }: { children: ReactNode }) {
   const { profile, items, t, ready, runTask, modeLabel, isLive, streamConnected } = useCampus();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const current = navigation.find((n) => n.to === path) ?? navigation[0];
+  const current = navigation.find((n) => n.to === path);
   const [mini, setMini] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [search, setSearch] = useState("");
@@ -56,12 +54,22 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [onboarding, setOnboarding] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
   const mobileToggleRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if (mobile || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k") return;
+      event.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, [mobile]);
   useEffect(() => {
     if (!mobile) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     sidebarRef.current?.querySelector<HTMLButtonElement>(".menu-close")?.focus();
-    const media = window.matchMedia("(min-width: 768px)");
+    const media = window.matchMedia("(width > 760px)");
     const closeOnDesktop = () => {
       if (media.matches) setMobile(false);
     };
@@ -73,9 +81,21 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [mobile]);
   const unread = items.filter((i) => !i.read && !i.archived).length;
+  const initials = profile.name
+    .trim()
+    .split(/\s+/)
+    .slice(-2)
+    .map((name) => name.charAt(0))
+    .join("");
+  const query = search.trim().toLocaleLowerCase();
+  const matches = query
+    ? items.filter((item) => !item.archived && item.title.toLocaleLowerCase().includes(query))
+    : [];
   return (
     <div className="app-shell" data-ready={ready}>
-      {mobile && <div className="mobile-backdrop" aria-hidden="true" onClick={() => setMobile(false)} />}
+      {mobile && (
+        <div className="mobile-backdrop" aria-hidden="true" onClick={() => setMobile(false)} />
+      )}
       <aside
         ref={sidebarRef}
         id="workspace-navigation"
@@ -118,14 +138,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           onClick={() => setMobile(false)}
         >
           <span className="brand-symbol">
-            <Building2 />
+            <Zap fill="currentColor" aria-hidden="true" />
           </span>
           {(!mini || mobile) && (
             <div>
-              <div className="brand-name">
-                CampusFlow<span className="text-primary">.</span>
-              </div>
-              <div className="brand-caption">AI OFFICE</div>
+              <div className="brand-name">CampusFlow</div>
             </div>
           )}
         </Link>
@@ -159,7 +176,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <>
                   <span>{t(n.vi, n.en)}</span>
                   {n.to === "/inbox" && unread > 0 && <span className="nav-count">{unread}</span>}
-                  {n.to === "/workspace" && <span className="pill violet ml-auto">AI</span>}
                 </>
               )}
             </Link>
@@ -185,20 +201,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="sidebar-bottom">
           {(!mini || mobile) && (
             <div className="team-invite">
-              <strong>
-                <Sparkles className="size-3.5 text-primary" />
-                {t("Đội ngũ AI của riêng bạn", "Your own AI team")}
-              </strong>
-              <p>
-                {t(
-                  "Thêm một chút cá nhân hóa, thêm nhiều điều phù hợp.",
-                  "A little more personal. A lot more relevant.",
-                )}
-              </p>
               <Button
                 variant="outline"
                 size="sm"
-                className="w-full text-[10px] h-7"
+                className="w-full"
                 onClick={() => {
                   setMobile(false);
                   setOnboarding(true);
@@ -210,13 +216,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           )}
           <Link to="/settings" className="user-row" onClick={() => setMobile(false)}>
-            <span className="user-avatar">
-              {profile.name
-                .split(" ")
-                .map((n) => n.charAt(0))
-                .slice(-2)
-                .join("")}
-            </span>
+            <span className="user-avatar">{initials}</span>
             {(!mini || mobile) && (
               <>
                 <div>
@@ -259,8 +259,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               {mobile ? <X /> : <Menu />}
             </Button>
             <div className="breadcrumb">
-              <span>{t("Không gian của tôi", "My workspace")}</span>
-              <ChevronRight className="size-3" />
               <strong>{current ? t(current.vi, current.en) : "CampusFlow"}</strong>
             </div>
           </div>
@@ -268,12 +266,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="global-search">
               <Search />
               <input
-                aria-label="Tìm kiếm toàn cục"
-                placeholder={t("Tìm kiếm bất cứ điều gì…", "Search anything…")}
+                ref={searchRef}
+                aria-label={t("Tìm trong hộp thư", "Search inbox")}
+                placeholder={t("Tìm trong hộp thư…", "Search inbox…")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") setSearch("");
+                }}
               />
-              <span className="search-key">⌘ K</span>
             </div>
             <span className="top-divider" />
             <span className="connected-status">
@@ -293,23 +294,25 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               <Bell className="size-4" />
             </Button>
-            <Link to="/settings" className="user-avatar">
-              MA
+            <Link to="/settings" className="user-avatar" aria-label={t("Cài đặt", "Settings")}>
+              {initials}
             </Link>
           </div>
         </header>
-        {search && (
+        {query && (
           <div className="search-results">
-            {items
-              .filter((i) => i.title.toLowerCase().includes(search.toLowerCase()))
-              .map((i) => (
-                <Link key={i.id} to="/inbox" onClick={() => setSearch("")}>
-                  {i.title}
-                  <small>{i.source} · Demo</small>
-                </Link>
-              ))}
-            {items.filter((i) => i.title.toLowerCase().includes(search.toLowerCase())).length ===
-              0 && (
+            {matches.map((i) => (
+              <Link
+                key={i.id}
+                to="/inbox"
+                search={{ demoItem: i.id }}
+                onClick={() => setSearch("")}
+              >
+                {i.title}
+                <small>{i.source} · Demo</small>
+              </Link>
+            ))}
+            {matches.length === 0 && (
               <p className="p-3 text-muted-foreground">
                 {t("Không tìm thấy kết quả", "No results found")}
               </p>
@@ -322,10 +325,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               {t("Thông báo", "Notifications")} <Pill>{modeLabel}</Pill>
             </h3>
             {items
-              .filter((i) => i.important && !i.read)
+              .filter((i) => i.important && !i.read && !i.archived)
               .map((i) => (
                 <div key={i.id}>
-                  <Link to="/inbox" onClick={() => setNotifications(false)}>
+                  <Link
+                    to="/inbox"
+                    search={{ demoItem: i.id }}
+                    onClick={() => setNotifications(false)}
+                  >
                     <p>{i.title}</p>
                   </Link>
                 </div>
@@ -337,7 +344,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
         <main className="page-content">{children}</main>
       </div>
-      <Button className="floating-assistant client-ready" inert={mobile || undefined} onClick={() => setAssistant(true)}>
+      <Button
+        className="floating-assistant client-ready"
+        inert={mobile || undefined}
+        onClick={() => setAssistant(true)}
+      >
         <Sparkles />
         {t("Hỏi Flow AI", "Ask Flow AI")}
         <span className="opacity-60 text-[9px]">{modeLabel}</span>

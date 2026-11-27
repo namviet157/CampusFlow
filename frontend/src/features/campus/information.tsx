@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   Search,
+  ArrowLeft,
   Star,
   Archive,
   Bookmark,
@@ -14,12 +15,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { useCampus } from "./store";
 import { PageHeading, Pill, Empty, DemoNote } from "./shared";
-export function Inbox() {
+export function Inbox({ initialItem }: { initialItem?: number }) {
   const { items, updateItem, t } = useCampus();
   const [category, setCategory] = useState("Tất cả");
   const [query, setQuery] = useState("");
   const [source, setSource] = useState("all");
-  const [selected, setSelected] = useState(1);
+  const [selected, setSelected] = useState(initialItem ?? 1);
+  const [showDetail, setShowDetail] = useState(initialItem !== undefined);
   const [archived, setArchived] = useState(false);
   const filtered = items.filter(
     (i) =>
@@ -81,15 +83,17 @@ export function Inbox() {
           />
         </div>
       </div>
-      <div className="inbox-layout">
+      <div className={`inbox-layout${item && showDetail ? " inbox-layout-detail" : ""}`}>
         <div className="inbox-list">
           {filtered.map((i) => (
             <Button
               variant="ghost"
               key={i.id}
               className={`inbox-item ${item?.id === i.id ? "selected" : ""}`}
+              aria-current={item?.id === i.id ? "true" : undefined}
               onClick={() => {
                 setSelected(i.id);
+                setShowDetail(true);
                 updateItem(i.id, { read: true });
               }}
             >
@@ -117,6 +121,9 @@ export function Inbox() {
         </div>
         {item ? (
           <article className="inbox-detail">
+            <Button className="inbox-back" variant="outline" onClick={() => setShowDetail(false)}>
+              <ArrowLeft aria-hidden="true" /> {t("Danh sách thư", "Message list")}
+            </Button>
             <div className="flex items-center justify-between">
               <Pill>Demo · {t("Nội dung tổng hợp", "Synthetic content")}</Pill>
               <span className="text-[10px] text-muted-foreground">{item.date}</span>

@@ -11,15 +11,21 @@ class Settings(BaseSettings):
     public_origin: str = "http://localhost:8080"
     allowed_origins: str = ""
     ai_mode: str = "fixture"
+    allow_test_fixtures: bool = False
     openai_api_key: str = ""
     openai_model: str = "gpt-4.1-mini-2025-04-14"
     session_hours: int = 12
     lease_seconds: int = 180
     max_attempts: int = 3
+    n8n_status_enabled: bool = False
 
     def origin_set(self) -> set[str]:
         extra = {item.strip() for item in self.allowed_origins.split(",") if item.strip()}
         return {self.public_origin, *extra}
+
+    @property
+    def fixtures_allowed(self) -> bool:
+        return self.ai_mode == "fixture" and self.allow_test_fixtures
 
     def validate_runtime(self):
         if len(self.internal_api_token) < 32 or len(self.student_password) < 16:

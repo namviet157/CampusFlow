@@ -28,6 +28,7 @@ from app.contracts import (
 from app.db import SessionLocal, get_db
 from app.models import Analysis, Approval, Event, Execution, Job, Session, Task, now
 from app.service import ingest, route_agent, transition
+from app.today import register_today, real_tasks
 
 app = FastAPI(title="CampusFlow internal and student API", version="0.2.0")
 api = APIRouter()
@@ -115,6 +116,8 @@ def task_detail(db, task) -> dict:
 
 def owned_task(db, task_id: str, owner: str, *, lock: bool = False):
     query = select(Task).where(Task.id == task_id, Task.owner_id == owner)
+    if not settings().fixtures_allowed:
+        query = query.where(*real_tasks())
     if lock:
         query = query.with_for_update()
     task = db.scalar(query)
@@ -179,8 +182,8 @@ def agents(owner=Depends(student)):
 
 @api.post("/demo", status_code=202, response_model=IngestResult)
 def demo(owner=Depends(student), db=Depends(get_db)):
-    if settings().ai_mode != "fixture":
-        raise HTTPException(409, "Demo requires fixture mode")
+    if not settings().fixtures_allowed:
+        raise HTTPException(409, "Demo requires an isolated fixture environment")
     return ingest(
         db,
         WorkspaceIngestion(
@@ -200,8 +203,11 @@ def demo(owner=Depends(student), db=Depends(get_db)):
 
 @api.get("/tasks", response_model=list[TaskView])
 def tasks(owner=Depends(student), db=Depends(get_db)):
+    query = select(Task).where(Task.owner_id == owner)
+    if not settings().fixtures_allowed:
+        query = query.where(*real_tasks())
     rows = db.scalars(
-        select(Task).where(Task.owner_id == owner).order_by(Task.created_at.desc()).limit(200)
+        query.order_by(Task.created_at.desc()).limit(200)
     ).all()
     return [task_view(db, row) for row in rows]
 
@@ -218,7 +224,7 @@ def create_task(body: CreateTask, owner=Depends(student), db=Depends(get_db)):
         external_id=f"manual:{owner}:{client_id}"[:255],
         n8n_execution_id=f"api-{client_id}"[:100],
         source="workspace",
-        fixture=True,
+        fixture=settings().ai_mode == "fixture",
         subject=title,
         sender="student",
         text=title,
@@ -290,12 +296,10 @@ def retry(task_id: str, owner=Depends(student), db=Depends(get_db)):
 def read_events(token, cursor):
     with SessionLocal() as db:
         owner = session_owner(token, db)
-        events = db.scalars(
-            select(Event)
-            .where(Event.owner_id == owner, Event.id > cursor)
-            .order_by(Event.id)
-            .limit(100)
-        ).all()
+        query = select(Event).where(Event.owner_id == owner, Event.id > cursor)
+        if not settings().fixtures_allowed:
+            query = query.join(Task, Event.task_id == Task.id).where(*real_tasks())
+        events = db.scalars(query.order_by(Event.id).limit(100)).all()
         return [(event.id, event.type, event.task_id, event.data) for event in events]
 
 
@@ -367,7 +371,8 @@ def briefing_context(db=Depends(get_db)):
         }
     tasks = db.scalars(
         select(Task)
-        .where(Task.owner_id == "student", Task.state == "awaiting_approval", Task.source != "briefing")
+        .where(Task.owner_id == "student", Task.state == "awaiting_approval", Task.source != "briefing",
+               *([] if settings().fixtures_allowed else real_tasks()))
         .order_by(Task.created_at.desc())
         .limit(30)
     ).all()
@@ -379,5 +384,6 @@ def briefing_context(db=Depends(get_db)):
     }
 
 
+register_today(api, student)
 app.include_router(api, prefix="/api")
 app.include_router(api, prefix="/api/v1")

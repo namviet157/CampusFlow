@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -16,7 +17,10 @@ import { AuthGate } from "@/features/auth/login";
 import { Toaster } from "@/components/ui/sonner";
 
 import appCss from "../styles.css?url";
-import playfulCss from "../playful-geometric.css?url";
+import workspaceCss from "../workspace.css?url";
+import focusCss from "../focus.css?url";
+import { isLiveMode } from "@/lib/api/config";
+import { FocusShell } from "@/features/focus/pages";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
@@ -42,10 +46,10 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
-  console.error(error);
+  if (!isLiveMode) console.error(error);
   const router = useRouter();
   useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    if (!isLiveMode) reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
   return (
@@ -107,11 +111,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
-      { rel: "stylesheet", href: playfulCss },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Outfit:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap",
-      },
+      { rel: "stylesheet", href: workspaceCss },
+      ...(isLiveMode ? [{ rel: "stylesheet", href: focusCss }] : []),
     ],
   }),
   shellComponent: RootShell,
@@ -136,18 +137,30 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const isWelcome = useRouterState({
+    select: ({ location }) => ["/welcome", "/welcome/"].includes(location.pathname),
+  });
 
+  if (isWelcome) return <Outlet />;
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <CampusProvider>
+        {isLiveMode ? (
           <AuthGate>
-            <AppShell>
+            <FocusShell>
               <Outlet />
-            </AppShell>
+            </FocusShell>
           </AuthGate>
-          <Toaster richColors position="bottom-right" />
-        </CampusProvider>
+        ) : (
+          <CampusProvider>
+            <AuthGate>
+              <AppShell>
+                <Outlet />
+              </AppShell>
+            </AuthGate>
+          </CampusProvider>
+        )}
+        <Toaster richColors position="bottom-right" />
       </AuthProvider>
     </QueryClientProvider>
   );
