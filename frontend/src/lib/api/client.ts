@@ -36,7 +36,7 @@ async function errorDetail(response: Response): Promise<string> {
 }
 
 type RequestOptions = {
-  method?: "GET" | "POST" | "PATCH" | "PUT";
+  method?: "GET" | "POST";
   body?: unknown;
   signal?: AbortSignal;
   headers?: Record<string, string>;

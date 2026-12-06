@@ -11,7 +11,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/lib/api/client";
 import { API_MODE } from "@/lib/api/config";
 
-export type AuthStatus = "loading" | "anonymous" | "authenticated" | "unavailable" | "demo";
+export type AuthStatus = "loading" | "anonymous" | "authenticated" | "demo";
 
 type AuthValue = {
   status: AuthStatus;
@@ -20,7 +20,6 @@ type AuthValue = {
   login: (password: string) => Promise<void>;
   logout: () => Promise<void>;
   clearSession: () => void;
-  retrySession: () => void;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -38,14 +37,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryFn: api.me,
     enabled: live && mounted && !signedOut,
     retry: false,
-    networkMode: "always",
     staleTime: 5 * 60_000,
   });
 
   const clearSession = useCallback(() => {
     setSignedOut(true);
     queryClient.removeQueries({ queryKey: ["tasks"] });
-    queryClient.removeQueries({ queryKey: ["focus"] });
     queryClient.removeQueries({ queryKey: ["auth", "me"] });
   }, [queryClient]);
 
@@ -75,7 +72,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSignedOut(true);
       queryClient.removeQueries({ queryKey: ["auth", "me"] });
       queryClient.removeQueries({ queryKey: ["tasks"] });
-      queryClient.removeQueries({ queryKey: ["focus"] });
     }
   }, [queryClient]);
 
@@ -85,11 +81,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ? "anonymous"
       : !mounted || me.isPending
         ? "loading"
-        : me.data
+        : me.isSuccess
           ? "authenticated"
-          : me.error instanceof ApiError && me.error.status === 401
-            ? "anonymous"
-            : "unavailable";
+          : "anonymous";
 
   const value = useMemo<AuthValue>(
     () => ({
@@ -99,9 +93,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       clearSession,
-      retrySession: () => void me.refetch(),
     }),
-    [status, me.data, me.refetch, login, logout, clearSession, live],
+    [status, me.data, login, logout, clearSession, live],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
